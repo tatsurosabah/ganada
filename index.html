@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="가나다">
+<meta name="theme-color" content="#F4F1EA">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>가나다</title>
+<style>
+  :root{
+    --paper:#F4F1EA; --surface:#FBF9F4; --ink:#1C1A17;
+    --muted:#9A958C; --faint:#C7C2B8; --hair:rgba(28,26,23,0.08);
+    --accent:#7A4A52;           /* 韓国版アクセント：落ち着いた臙脂 */
+    --accent-soft:#EFE6E7;
+    --ok:#7C8A6B; --ng:#B0705E;
+    --safe-top:env(safe-area-inset-top); --safe-bottom:env(safe-area-inset-bottom);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{background:var(--paper);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;overflow:hidden;}
+  .kr{font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-weight:300;}
+
+  #app{height:100%;display:flex;flex-direction:column;}
+  .screen{flex:1;overflow-y:auto;display:none;padding:calc(var(--safe-top) + 8px) 22px 28px;}
+  .screen.active{display:block;}
+  h1.title{font-size:15px;font-weight:500;letter-spacing:.18em;color:var(--muted);
+    text-transform:uppercase;margin:14px 2px 24px;}
+
+  nav{display:flex;border-top:1px solid var(--hair);background:var(--surface);padding-bottom:var(--safe-bottom);}
+  nav button{flex:1;background:none;border:0;padding:11px 0 9px;display:flex;flex-direction:column;
+    align-items:center;gap:5px;color:var(--faint);font-size:10px;letter-spacing:.1em;cursor:pointer;}
+  nav button.active{color:var(--ink);}
+  nav button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.4;}
+
+  /* ---- 学ぶ ---- */
+  .step{background:var(--surface);border:1px solid var(--hair);border-radius:18px;
+    padding:18px 18px 16px;margin-bottom:14px;cursor:pointer;}
+  .step .row{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .step .no{font-size:11px;letter-spacing:.14em;color:var(--faint);}
+  .step .t{font-size:17px;font-weight:500;margin-top:3px;}
+  .step .d{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6;}
+  .step .chars{margin-top:12px;display:flex;flex-wrap:wrap;gap:7px;}
+  .step .chars span{font-size:19px;background:var(--paper);border:1px solid var(--hair);
+    border-radius:9px;padding:5px 11px;}
+  .ring{width:42px;height:42px;flex:none;position:relative;}
+  .ring svg{transform:rotate(-90deg);}
+  .ring .bg{stroke:var(--hair);} .ring .fg{stroke:var(--accent);transition:stroke-dashoffset .4s;}
+  .ring .pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:10px;color:var(--muted);}
+
+  /* ---- 字母詳細 ---- */
+  .sheet{position:fixed;inset:0;background:rgba(28,26,23,.35);display:none;z-index:60;
+    align-items:flex-end;}
+  .sheet.open{display:flex;}
+  .sheet-inner{background:var(--paper);width:100%;max-height:88%;overflow-y:auto;
+    border-radius:22px 22px 0 0;padding:22px 22px calc(var(--safe-bottom) + 26px);}
+  .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
+  .sheet-head .x{background:none;border:0;font-size:22px;color:var(--muted);cursor:pointer;padding:4px 8px;}
+  .jamo-big{font-size:82px;text-align:center;line-height:1.1;}
+  .jamo-rr{text-align:center;font-size:26px;color:var(--accent);letter-spacing:.06em;margin-top:4px;}
+  .jamo-meta{text-align:center;font-size:13px;color:var(--muted);margin-top:10px;line-height:1.8;}
+  .jamo-list{display:flex;flex-wrap:wrap;gap:9px;margin-top:6px;}
+  .jamo-list button{background:var(--surface);border:1px solid var(--hair);border-radius:13px;
+    padding:12px 0;width:calc(20% - 8px);font-size:24px;cursor:pointer;font-family:inherit;color:var(--ink);}
+  .jamo-list button .r{display:block;font-size:11px;color:var(--muted);margin-top:3px;}
+
+  /* ---- 練習 ---- */
+  .quiz{display:flex;flex-direction:column;min-height:100%;}
+  .qhead{display:flex;align-items:center;gap:12px;margin:10px 0 22px;}
+  .bar{flex:1;height:5px;background:var(--hair);border-radius:99px;overflow:hidden;}
+  .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s;}
+  .qcount{font-size:11px;color:var(--muted);letter-spacing:.1em;}
+  .qtype{font-size:11px;letter-spacing:.14em;color:var(--faint);text-transform:uppercase;margin-bottom:14px;}
+  .qprompt{font-size:15px;color:var(--muted);margin-bottom:18px;}
+  .qbig{font-size:76px;text-align:center;line-height:1.15;margin:12px 0 26px;}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+  .opts button{background:var(--surface);border:1px solid var(--hair);border-radius:16px;
+    padding:20px 8px;font-size:26px;cursor:pointer;font-family:inherit;color:var(--ink);transition:.15s;}
+  .opts button.rr{font-size:22px;letter-spacing:.04em;}
+  .opts button.correct{background:var(--ok);border-color:var(--ok);color:#fff;}
+  .opts button.wrong{background:var(--ng);border-color:var(--ng);color:#fff;}
+  .opts button:disabled{opacity:.55;}
+  .spk-big{display:block;margin:6px auto 26px;width:88px;height:88px;border-radius:50%;
+    border:1px solid var(--hair);background:var(--surface);cursor:pointer;}
+  .spk-big svg{width:34px;height:34px;stroke:var(--accent);fill:none;stroke-width:1.4;}
+  .feedback{margin-top:20px;padding:15px;border-radius:14px;font-size:14px;display:none;line-height:1.7;}
+  .feedback.show{display:block;}
+  .feedback.ok{background:var(--accent-soft);}
+  .feedback.ng{background:#F3E4DF;}
+  .next{margin-top:16px;width:100%;border:0;border-radius:16px;padding:16px;background:var(--accent);
+    color:#fff;font-size:15px;letter-spacing:.08em;cursor:pointer;font-family:inherit;display:none;}
+  .next.show{display:block;}
+  /* 組み立て */
+  .build{display:flex;justify-content:center;align-items:center;gap:4px;margin:16px 0 24px;min-height:96px;}
+  .build .slot{width:96px;height:96px;border:1px dashed var(--faint);border-radius:14px;
+    display:flex;align-items:center;justify-content:center;font-size:62px;background:var(--surface);}
+  .build .slot.filled{border-style:solid;border-color:var(--accent);}
+  .tiles{margin-bottom:8px;}
+  .tiles .lab{font-size:11px;letter-spacing:.12em;color:var(--faint);margin:0 2px 8px;}
+  .tiles .set{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .tiles button{background:var(--surface);border:1px solid var(--hair);border-radius:12px;
+    padding:12px 16px;font-size:23px;cursor:pointer;font-family:inherit;color:var(--ink);}
+  .tiles button.sel{background:var(--accent);border-color:var(--accent);color:#fff;}
+
+  /* ---- 反切表 ---- */
+  .tablewrap{overflow-x:auto;margin:0 -22px;padding:0 22px 8px;-webkit-overflow-scrolling:touch;}
+  table.ban{border-collapse:collapse;font-size:13px;}
+  table.ban th{position:sticky;left:0;background:var(--paper);font-weight:500;color:var(--accent);
+    font-size:15px;padding:5px 9px;z-index:2;}
+  table.ban thead th{position:static;color:var(--muted);font-size:12px;}
+  table.ban td{padding:0;}
+  table.ban td button{width:46px;height:44px;background:none;border:1px solid var(--hair);
+    font-size:19px;cursor:pointer;font-family:inherit;color:var(--ink);}
+  table.ban td button:active{background:var(--accent-soft);}
+  table.ban td button .r{display:block;font-size:9px;color:var(--faint);}
+
+  /* ---- 記録 ---- */
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-bottom:26px;}
+  .stat{background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:20px 18px;}
+  .stat .n{font-size:34px;font-weight:300;}
+  .stat .l{font-size:11px;color:var(--muted);letter-spacing:.1em;margin-top:6px;}
+  .setting{display:flex;align-items:center;justify-content:space-between;padding:16px 2px;
+    border-bottom:1px solid var(--hair);}
+  .setting .lab{font-size:15px;}
+  .setting input[type=time]{background:var(--surface);border:1px solid var(--hair);border-radius:10px;
+    padding:7px 10px;font-size:15px;font-family:inherit;color:var(--ink);}
+  .btn{display:block;width:100%;text-align:center;border:0;border-radius:16px;padding:16px;
+    font-size:15px;letter-spacing:.08em;cursor:pointer;font-family:inherit;margin-top:12px;}
+  .btn.solid{background:var(--accent);color:#fff;}
+  .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--hair);}
+  .note{font-size:12px;color:var(--muted);line-height:1.7;margin-top:14px;}
+  .empty{color:var(--muted);font-size:14px;line-height:1.8;text-align:center;padding:60px 20px;}
+  .toast{position:fixed;left:50%;bottom:calc(var(--safe-bottom) + 78px);transform:translateX(-50%);
+    background:var(--ink);color:var(--paper);font-size:13px;padding:11px 18px;border-radius:99px;
+    opacity:0;transition:opacity .25s;pointer-events:none;z-index:90;}
+  .toast.show{opacity:.95;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== 学ぶ ===== -->
+  <section class="screen active" id="s-learn">
+    <h1 class="title">学ぶ</h1>
+    <div id="stepList"></div>
+  </section>
+
+  <!-- ===== 練習 ===== -->
+  <section class="screen" id="s-quiz">
+    <div id="quizBody"></div>
+  </section>
+
+  <!-- ===== 反切表 ===== -->
+  <section class="screen" id="s-chart">
+    <h1 class="title">反切表</h1>
+    <p class="note" style="margin:0 0 16px;">タップすると音が鳴ります。横＝母音、縦＝子音。</p>
+    <div class="tablewrap"><table class="ban" id="banTable"></table></div>
+  </section>
+
+  <!-- ===== 動画 ===== -->
+  <section class="screen" id="s-video">
+    <h1 class="title">動画</h1>
+    <div id="videoBody"></div>
+  </section>
+
+  <!-- ===== 記録 ===== -->
+  <section class="screen" id="s-stats">
+    <h1 class="title">記録</h1>
+    <div class="stat-grid">
+      <div class="stat"><div class="n" id="stStreak">0</div><div class="l">連続日数</div></div>
+      <div class="stat"><div class="n" id="stToday">0</div><div class="l">今日の問題数</div></div>
+      <div class="stat"><div class="n" id="stAcc">—</div><div class="l">今日の正答率</div></div>
+      <div class="stat"><div class="n" id="stMaster">0</div><div class="l">習得した文字</div></div>
+    </div>
+    <div class="setting">
+      <span class="lab">毎日のリマインド</span>
+      <input type="time" id="remindTime" value="20:00">
+    </div>
+    <button class="btn ghost" id="btnMakeIcs">この時刻で毎日リマインドを追加</button>
+    <p class="note">※ タップでカレンダー用ファイルを作成します。開いて「追加」すると毎日通知が来ます。<br>
+    もっと確実にするなら、iPhoneの「ショートカット」→オートメーション→時刻→「Appを開く」で「가나다」を指定してください。</p>
+    <button class="btn ghost" id="btnExport">データを書き出す（バックアップ）</button>
+    <button class="btn ghost" id="btnImportFile">データを読み込む（復元）</button>
+    <input type="file" id="fileInput" accept="application/json,.json" style="display:none;">
+    <button class="btn ghost" id="btnReset" style="color:var(--ng);">学習データをリセット</button>
+  </section>
+
+  <nav id="nav">
+    <button data-t="learn" class="active">
+      <svg viewBox="0 0 24 24"><path d="M4 6h7a2 2 0 0 1 2 2v11a2 2 0 0 0-2-2H4z"/><path d="M20 6h-7a2 2 0 0 0-2 2v11a2 2 0 0 1 2-2h7z"/></svg>
+      学ぶ
+    </button>
+    <button data-t="quiz">
+      <svg viewBox="0 0 24 24"><path d="M12 4l2.4 5.2 5.6.7-4.2 3.9 1.1 5.6L12 16.7 7.1 19.4l1.1-5.6L4 9.9l5.6-.7z"/></svg>
+      練習
+    </button>
+    <button data-t="chart">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/></svg>
+      反切表
+    </button>
+    <button data-t="video">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>
+      動画
+    </button>
+    <button data-t="stats">
+      <svg viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>
+      記録
+    </button>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet"><div class="sheet-inner" id="sheetInner"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script src="videos.js"></script>
+<script>
+/* ============ 保存データ ============ */
+const DB_V = 1;
+let DB = load();
+save();
+function load(){
+  const raw = localStorage.getItem('gnd_db');
+  if(raw){ try{ const p=JSON.parse(raw); if(p.v===DB_V) return p; }catch{} }
+  return { v:DB_V, prog:{}, stats:{}, remind:'20:00' };
+  // prog: { "ㄱ": {seen:n, ok:n, ng:n, master:bool} }
+}
+function save(){ localStorage.setItem('gnd_db', JSON.stringify(DB)); }
+const todayKey=()=>new Date().toISOString().slice(0,10);
+function stat(){ const k=todayKey(); return DB.stats[k] ||= {q:0, ok:0}; }
+function prog(ch){ return DB.prog[ch] ||= {seen:0, ok:0, ng:0, master:false}; }
+
+function toast(m){
+  const t=document.getElementById('toast');
+  t.textContent=m; t.classList.add('show');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1600);
+}
+
+/* ============ 音声 ============ */
+const audioKey = s => [...s].map(c=>c.codePointAt(0).toString(16)).join('_');
+let curAudio=null;
+function playSyllable(s){
+  try{
+    if(curAudio){ curAudio.pause(); }
+    curAudio=new Audio(`audio/s_${audioKey(s)}.mp3`);
+    curAudio.play().catch(()=>speakFallback(s));
+  }catch{ speakFallback(s); }
+}
+function playName(ch){
+  try{
+    if(curAudio){ curAudio.pause(); }
+    curAudio=new Audio(`audio/n_${audioKey(ch)}.mp3`);
+    curAudio.play().catch(()=>speakFallback(ch));
+  }catch{ speakFallback(ch); }
+}
+function speakFallback(t){
+  if(!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t); u.lang='ko-KR'; u.rate=.8;
+  speechSynthesis.speak(u);
+}
+
+/* ============ ハングル合成 ============ */
+const INIT=HANGUL.initials, MED=HANGUL.medials;
+function compose(i,m){
+  const ii=INIT.indexOf(i), mm=MED.indexOf(m);
+  if(ii<0||mm<0) return '';
+  return String.fromCharCode(0xAC00 + (ii*21+mm)*28);
+}
+function rrOf(s){
+  for(const row of HANGUL.table) for(const c of row.cells) if(c.s===s) return c.rr;
+  return '';
+}
+const CONS=Object.fromEntries(HANGUL.consonants.map(c=>[c.ch,c]));
+const VOWS=Object.fromEntries(HANGUL.vowels.map(v=>[v.ch,v]));
+
+/* 各STEPで学ぶ文字 */
+function stepChars(st){ return [...st.vowels, ...st.consonants]; }
+/* そのSTEPまでに学んだ文字 */
+function learnedUpTo(stepId){
+  const v=[], c=[];
+  HANGUL.steps.filter(s=>s.id<=stepId).forEach(s=>{ v.push(...s.vowels); c.push(...s.consonants); });
+  return {vowels:v, consonants:c};
+}
+function unlockedStepId(){
+  // STEP1は常に解放。前STEPの習得率60%以上で次を解放
+  let last=1;
+  for(const st of HANGUL.steps){
+    const ch=stepChars(st);
+    const done=ch.filter(c=>prog(c).master).length;
+    if(ch.length && done/ch.length>=0.6) last=Math.max(last, st.id+1);
+  }
+  return Math.min(last, HANGUL.steps.length);
+}
+
+/* ============ ナビ ============ */
+const screens={learn:'s-learn',quiz:'s-quiz',chart:'s-chart',video:'s-video',stats:'s-stats'};
+document.getElementById('nav').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const t=b.dataset.t;
+  closeSheet();
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));
+  Object.entries(screens).forEach(([k,id])=>document.getElementById(id).classList.toggle('active',k===t));
+  if(t==='learn') renderSteps();
+  if(t==='quiz') startQuiz();
+  if(t==='chart') renderChart();
+  if(t==='video') renderVideos();
+  if(t==='stats') renderStats();
+});
+
+/* ============ 学ぶ ============ */
+function renderSteps(){
+  const unlocked=unlockedStepId();
+  document.getElementById('stepList').innerHTML=HANGUL.steps.map(st=>{
+    const ch=stepChars(st);
+    const done=ch.filter(c=>prog(c).master).length;
+    const pct=ch.length?Math.round(done/ch.length*100):0;
+    const locked=st.id>unlocked;
+    const C=2*Math.PI*18;
+    return `<div class="step" data-step="${st.id}" style="${locked?'opacity:.45':''}">
+      <div class="row">
+        <div style="flex:1">
+          <div class="no">STEP ${st.id}${locked?' ・ ロック中':''}</div>
+          <div class="t">${st.title}</div>
+          <div class="d">${st.desc}</div>
+        </div>
+        <div class="ring">
+          <svg width="42" height="42"><circle class="bg" cx="21" cy="21" r="18" fill="none" stroke-width="3"/>
+          <circle class="fg" cx="21" cy="21" r="18" fill="none" stroke-width="3"
+            stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct/100)}" stroke-linecap="round"/></svg>
+          <div class="pct">${pct}%</div>
+        </div>
+      </div>
+      <div class="chars">${ch.map(c=>`<span class="kr">${c}</span>`).join('')}</div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('.step').forEach(el=>el.onclick=()=>openStep(+el.dataset.step));
+}
+
+function openStep(id){
+  const st=HANGUL.steps.find(s=>s.id===id);
+  const ch=stepChars(st);
+  document.getElementById('sheetInner').innerHTML=`
+    <div class="sheet-head">
+      <div><div class="no" style="font-size:11px;letter-spacing:.14em;color:var(--faint)">STEP ${st.id}</div>
+      <div style="font-size:18px;font-weight:500;margin-top:3px">${st.title}</div></div>
+      <button class="x" id="sheetClose">✕</button>
+    </div>
+    <p class="note" style="margin:0 0 18px">${st.desc}</p>
+    <div class="jamo-list">${ch.map(c=>{
+      const isV=!!VOWS[c];
+      const rr=isV?VOWS[c].rr:CONS[c].rr;
+      return `<button data-ch="${c}"><span class="kr">${c}</span><span class="r">${rr||'—'}</span></button>`;
+    }).join('')}</div>
+    <button class="btn solid" id="stepQuiz" style="margin-top:22px">このSTEPを練習する</button>`;
+  document.getElementById('sheet').classList.add('open');
+  document.getElementById('sheetClose').onclick=closeSheet;
+  document.querySelectorAll('#sheetInner .jamo-list button').forEach(b=>
+    b.onclick=()=>openJamo(b.dataset.ch, id));
+  document.getElementById('stepQuiz').onclick=()=>{ closeSheet(); startQuiz(id); gotoTab('quiz'); };
+}
+
+function openJamo(ch, stepId){
+  const isV=!!VOWS[ch];
+  const info=isV?VOWS[ch]:CONS[ch];
+  const demo=isV?compose('ㅇ',ch):compose(ch,'ㅏ');
+  const typeLabel={plain:'平音',aspirate:'激音（息を強く）',tense:'濃音（喉を締める）'}[info.type]||'';
+  document.getElementById('sheetInner').innerHTML=`
+    <div class="sheet-head"><div style="font-size:12px;letter-spacing:.14em;color:var(--faint)">
+      ${isV?'母音':'子音'} ${typeLabel?'・'+typeLabel:''}</div>
+      <button class="x" id="sheetClose">✕</button></div>
+    <div class="jamo-big kr">${ch}</div>
+    <div class="jamo-rr">${info.rr||'（無音）'}</div>
+    <div class="jamo-meta">
+      ${isV?`成り立ち：${info.origin}<br>音：${info.hint}`
+           :`名前：<span class="kr">${info.name}</span>（${info.nameRr}）<br>成り立ち：${info.origin}`}
+    </div>
+    <div style="text-align:center;margin-top:22px">
+      <div class="note" style="margin:0 0 8px">読み方の例</div>
+      <button class="btn ghost" id="playDemo" style="width:auto;padding:14px 26px;display:inline-block">
+        <span class="kr" style="font-size:26px">${demo}</span>
+        <span style="color:var(--accent);margin-left:10px">${rrOf(demo)}</span>
+      </button>
+    </div>
+    <button class="btn ghost" id="backStep" style="margin-top:24px">← STEPに戻る</button>`;
+  document.getElementById('sheetClose').onclick=closeSheet;
+  document.getElementById('playDemo').onclick=()=>playSyllable(demo);
+  document.getElementById('backStep').onclick=()=>openStep(stepId);
+  playSyllable(demo);
+}
+function closeSheet(){ document.getElementById('sheet').classList.remove('open'); }
+document.getElementById('sheet').onclick=e=>{ if(e.target.id==='sheet') closeSheet(); };
+function gotoTab(t){ document.querySelector(`#nav button[data-t="${t}"]`).click(); }
+
+/* ============ 練習 ============ */
+let quiz={list:[], idx:0, target:null};
+const QN=10;
+
+function pickPool(stepId){
+  const upto = stepId || unlockedStepId();
+  const {vowels, consonants} = learnedUpTo(upto);
+  const v = vowels.length?vowels:['ㅏ','ㅓ','ㅗ','ㅜ','ㅡ','ㅣ'];
+  const c = consonants.length?consonants:['ㅇ'];
+  return {vowels:v, consonants:c.includes('ㅇ')?c:[...c,'ㅇ']};
+}
+function shuffle(a){ return a.slice().sort(()=>Math.random()-0.5); }
+function rand(a){ return a[Math.floor(Math.random()*a.length)]; }
+
+function buildQuestion(pool){
+  const types=['read','listen','build'];
+  const type=rand(types);
+  const i=rand(pool.consonants), m=rand(pool.vowels);
+  const s=compose(i,m);
+  if(!s) return buildQuestion(pool);
+  const target=s;
+  // 選択肢：似た音（同じ母音で子音違い＝3系列）を優先
+  const sameV=pool.consonants.filter(c=>c!==i).map(c=>compose(c,m)).filter(Boolean);
+  const sameC=pool.vowels.filter(x=>x!==m).map(x=>compose(i,x)).filter(Boolean);
+  let distract=shuffle([...sameV, ...sameC]).slice(0,3);
+  while(distract.length<3){
+    const d=compose(rand(pool.consonants), rand(pool.vowels));
+    if(d && d!==target && !distract.includes(d)) distract.push(d);
+  }
+  return {type, target, i, m, opts:shuffle([target,...distract])};
+}
+
+function startQuiz(stepId){
+  const pool=pickPool(stepId);
+  quiz={list:Array.from({length:QN},()=>buildQuestion(pool)), idx:0, pool};
+  renderQuestion();
+  gotoTabSafe('quiz');
+}
+function gotoTabSafe(t){
+  const b=document.querySelector(`#nav button[data-t="${t}"]`);
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));
+  Object.entries(screens).forEach(([k,id])=>document.getElementById(id).classList.toggle('active',k===t));
+}
+
+function renderQuestion(){
+  const body=document.getElementById('quizBody');
+  if(quiz.idx>=quiz.list.length){ renderQuizDone(); return; }
+  const q=quiz.list[quiz.idx];
+  const pct=(quiz.idx/quiz.list.length)*100;
+  const head=`<div class="qhead"><div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="qcount">${quiz.idx+1} / ${quiz.list.length}</div></div>`;
+
+  if(q.type==='read'){
+    body.innerHTML=head+`<div class="qtype">読み方</div>
+      <div class="qprompt">この文字の読みは？</div>
+      <div class="qbig kr">${q.target}</div>
+      <div class="opts">${q.opts.map(o=>`<button class="rr" data-o="${o}">${rrOf(o)}</button>`).join('')}</div>
+      <div class="feedback" id="fb"></div>
+      <button class="next" id="nextBtn">次へ</button>`;
+  }else if(q.type==='listen'){
+    body.innerHTML=head+`<div class="qtype">聞き分け</div>
+      <div class="qprompt">聞こえた文字を選んでください</div>
+      <button class="spk-big" id="spk">
+        <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9a3.5 3.5 0 0 1 0 6"/><path d="M19 6a7 7 0 0 1 0 12"/></svg>
+      </button>
+      <div class="opts">${q.opts.map(o=>`<button class="kr" data-o="${o}">${o}</button>`).join('')}</div>
+      <div class="feedback" id="fb"></div>
+      <button class="next" id="nextBtn">次へ</button>`;
+    document.getElementById('spk').onclick=()=>playSyllable(q.target);
+    setTimeout(()=>playSyllable(q.target),350);
+  }else{
+    body.innerHTML=head+`<div class="qtype">組み立て</div>
+      <div class="qprompt">「<b>${rrOf(q.target)}</b>」になるよう文字を組み立ててください</div>
+      <div class="build"><div class="slot" id="slot"></div></div>
+      <div class="tiles">
+        <div class="lab">子音</div>
+        <div class="set" id="setC">${shuffle([q.i,...quiz.pool.consonants.filter(c=>c!==q.i)].slice(0,5))
+          .map(c=>`<button class="kr" data-c="${c}">${c}</button>`).join('')}</div>
+        <div class="lab">母音</div>
+        <div class="set" id="setV">${shuffle([q.m,...quiz.pool.vowels.filter(v=>v!==q.m)].slice(0,5))
+          .map(v=>`<button class="kr" data-v="${v}">${v}</button>`).join('')}</div>
+      </div>
+      <div class="feedback" id="fb"></div>
+      <button class="next" id="nextBtn">次へ</button>`;
+    let selC=null, selV=null;
+    const upd=()=>{
+      const s=(selC&&selV)?compose(selC,selV):'';
+      const slot=document.getElementById('slot');
+      slot.textContent=s||''; slot.classList.toggle('filled',!!s);
+      slot.className='slot kr'+(s?' filled':'');
+      if(selC&&selV) judgeBuild(s,q);
+    };
+    document.querySelectorAll('#setC button').forEach(b=>b.onclick=()=>{
+      if(b.disabled) return;
+      selC=b.dataset.c;
+      document.querySelectorAll('#setC button').forEach(x=>x.classList.toggle('sel',x===b));
+      upd();
+    });
+    document.querySelectorAll('#setV button').forEach(b=>b.onclick=()=>{
+      if(b.disabled) return;
+      selV=b.dataset.v;
+      document.querySelectorAll('#setV button').forEach(x=>x.classList.toggle('sel',x===b));
+      upd();
+    });
+    return;
+  }
+  document.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>judge(b.dataset.o,q,b));
+}
+
+function markResult(q, ok){
+  const s=stat(); s.q++; if(ok) s.ok++;
+  [q.i,q.m].forEach(ch=>{
+    const p=prog(ch); p.seen++;
+    if(ok){ p.ok++; if(p.ok>=4 && p.ok/(p.ok+p.ng)>=0.75) p.master=true; }
+    else { p.ng++; p.master=false; }
+  });
+  DB.last=todayKey();
+  save();
+}
+function showFeedback(ok,q){
+  const fb=document.getElementById('fb');
+  fb.className='feedback show '+(ok?'ok':'ng');
+  fb.innerHTML = ok
+    ? `<b>正解</b> ・ <span class="kr" style="font-size:20px">${q.target}</span> = <b>${rrOf(q.target)}</b>`
+    : `正解は <span class="kr" style="font-size:20px">${q.target}</span> = <b>${rrOf(q.target)}</b><br>
+       <span style="color:var(--muted)">${CONS[q.i]?CONS[q.i].rr||'（無音）':''} ＋ ${VOWS[q.m]?VOWS[q.m].rr:''}</span>`;
+  const nb=document.getElementById('nextBtn');
+  nb.classList.add('show');
+  nb.onclick=()=>{ quiz.idx++; renderQuestion(); };
+  playSyllable(q.target);
+}
+function judge(chosen,q,btn){
+  const ok = chosen===q.target;
+  document.querySelectorAll('.opts button').forEach(b=>{
+    b.disabled=true;
+    if(b.dataset.o===q.target) b.classList.add('correct');
+    else if(b===btn && !ok) b.classList.add('wrong');
+  });
+  markResult(q, ok);
+  showFeedback(ok,q);
+}
+function judgeBuild(made,q){
+  const ok = made===q.target;
+  document.querySelectorAll('.tiles button').forEach(b=>b.disabled=true);
+  markResult(q, ok);
+  showFeedback(ok,q);
+}
+
+function renderQuizDone(){
+  const s=stat();
+  const acc=s.q?Math.round(s.ok/s.q*100):0;
+  document.getElementById('quizBody').innerHTML=`
+    <div style="text-align:center;padding:70px 10px">
+      <div style="font-size:52px" class="kr">잘했어요</div>
+      <div class="note" style="margin-top:14px">10問おつかれさまでした</div>
+      <div style="font-size:15px;margin-top:26px;color:var(--muted)">今日の正答率 <b style="color:var(--ink)">${acc}%</b>（${s.q}問）</div>
+      <button class="btn solid" id="again" style="margin-top:34px">もう10問</button>
+      <button class="btn ghost" id="toLearn">学ぶに戻る</button>
+    </div>`;
+  document.getElementById('again').onclick=()=>startQuiz();
+  document.getElementById('toLearn').onclick=()=>gotoTab('learn');
+}
+
+/* ============ 反切表 ============ */
+function renderChart(){
+  const t=document.getElementById('banTable');
+  const meds=HANGUL.medials.slice(0,10); // 基本母音10列（横スクロール軽減）
+  const head='<thead><tr><th></th>'+meds.map(m=>`<th class="kr">${m}</th>`).join('')+'</tr></thead>';
+  const rows=HANGUL.table.map(row=>{
+    const cells=meds.map(m=>{
+      const c=row.cells.find(x=>x.m===m);
+      return `<td><button data-s="${c.s}"><span class="kr">${c.s}</span><span class="r">${c.rr}</span></button></td>`;
+    }).join('');
+    return `<tr><th class="kr">${row.init}</th>${cells}</tr>`;
+  }).join('');
+  t.innerHTML=head+'<tbody>'+rows+'</tbody>';
+  t.querySelectorAll('button').forEach(b=>b.onclick=()=>playSyllable(b.dataset.s));
+}
+
+/* ============ 動画 ============ */
+function renderVideos(){
+  const box=document.getElementById('videoBody');
+  const has = (typeof VIDEOS!=='undefined') && VIDEOS && VIDEOS.length;
+  if(!has){
+    box.innerHTML=`<div class="empty">まだ動画が登録されていません。<br>
+      YouTubeのプレイリストを連携すると、ここに一覧が出ます。</div>`;
+    return;
+  }
+  box.innerHTML=VIDEOS.map(g=>`
+    <div style="margin-bottom:28px">
+      <div style="font-size:15px;font-weight:500;margin-bottom:12px">${g.title}</div>
+      ${g.items.map(v=>`<div style="margin-bottom:14px">
+        <div style="font-size:14px;line-height:1.5">${v.title}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px">${v.channel||''}</div>
+      </div>`).join('')}
+    </div>`).join('');
+}
+
+/* ============ 記録 ============ */
+function renderStats(){
+  const s=stat();
+  document.getElementById('stToday').textContent=s.q;
+  document.getElementById('stAcc').textContent=s.q?Math.round(s.ok/s.q*100)+'%':'—';
+  document.getElementById('stMaster').textContent=Object.values(DB.prog).filter(p=>p.master).length;
+  // 連続日数
+  let streak=0; const d=new Date();
+  while(true){
+    const k=d.toISOString().slice(0,10);
+    if(DB.stats[k] && DB.stats[k].q>0){ streak++; d.setDate(d.getDate()-1); }
+    else break;
+  }
+  document.getElementById('stStreak').textContent=streak;
+  document.getElementById('remindTime').value=DB.remind;
+}
+document.getElementById('remindTime').onchange=e=>{ DB.remind=e.target.value; save(); toast('保存しました'); };
+
+document.getElementById('btnMakeIcs').onclick=()=>{
+  const [hh,mm]=(DB.remind||'20:00').split(':');
+  const d=new Date();
+  const y=d.getFullYear(), mo=String(d.getMonth()+1).padStart(2,'0'), da=String(d.getDate()).padStart(2,'0');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ganada//Daily//JA','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+    'BEGIN:VEVENT','UID:ganada-daily-'+hh+mm+'@local','DTSTAMP:'+y+mo+da+'T000000',
+    'DTSTART:'+y+mo+da+'T'+hh.padStart(2,'0')+mm.padStart(2,'0')+'00','DURATION:PT5M','RRULE:FREQ=DAILY',
+    'SUMMARY:ハングルの練習','DESCRIPTION:今日の10問をやりましょう。https://tatsurosabah.github.io/ganada/',
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:ハングルの練習','TRIGGER:PT0M','END:VALARM',
+    'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));
+  const a=document.createElement('a'); a.href=url; a.download='ganada-reminder.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  toast(hh+':'+mm+' のリマインドを作成しました');
+};
+document.getElementById('btnExport').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(DB,null,2)],{type:'application/json'}));
+  const a=document.createElement('a'); a.href=url; a.download='ganada-backup-'+todayKey()+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1200); toast('書き出しました');
+};
+document.getElementById('btnImportFile').onclick=()=>document.getElementById('fileInput').click();
+document.getElementById('fileInput').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{
+      const d=JSON.parse(r.result);
+      if(!d || typeof d.prog!=='object') throw 0;
+      if(confirm('現在の学習データを置き換えます。よろしいですか？')){ DB=d; DB.v=DB_V; save(); location.reload(); }
+    }catch{ toast('読み込めるバックアップではありません'); } e.target.value=''; };
+  r.readAsText(f);
+};
+document.getElementById('btnReset').onclick=()=>{
+  if(confirm('学習データを消して最初からにします。よろしいですか？')){
+    localStorage.removeItem('gnd_db'); location.reload();
+  }
+};
+
+/* ============ SW ============ */
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    reg.update();
+    let reloaded=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(reloaded) return; reloaded=true; location.reload();
+    });
+  }).catch(()=>{});
+}
+
+/* boot */
+renderSteps();
+</script>
+</body>
+</html>
