@@ -47,8 +47,10 @@
   .step .t{font-size:17px;font-weight:500;margin-top:3px;}
   .step .d{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6;}
   .step .chars{margin-top:12px;display:flex;flex-wrap:wrap;gap:7px;}
-  .step .chars span{font-size:19px;background:var(--paper);border:1px solid var(--hair);
-    border-radius:9px;padding:5px 11px;}
+  .step .chars span{background:var(--paper);border:1px solid var(--hair);border-radius:9px;
+    padding:5px 10px 4px;text-align:center;min-width:44px;}
+  .step .chars span b{display:block;font-size:19px;font-weight:400;line-height:1.2;}
+  .step .chars span i{display:block;font-size:10px;font-style:normal;color:var(--accent);margin-top:2px;}
   .ring{width:42px;height:42px;flex:none;position:relative;}
   .ring svg{transform:rotate(-90deg);}
   .ring .bg{stroke:var(--hair);} .ring .fg{stroke:var(--accent);transition:stroke-dashoffset .4s;}
@@ -69,7 +71,8 @@
   .jamo-list{display:flex;flex-wrap:wrap;gap:9px;margin-top:6px;}
   .jamo-list button{background:var(--surface);border:1px solid var(--hair);border-radius:13px;
     padding:12px 0;width:calc(20% - 8px);font-size:24px;cursor:pointer;font-family:inherit;color:var(--ink);}
-  .jamo-list button .r{display:block;font-size:11px;color:var(--muted);margin-top:3px;}
+  .jamo-list button .r{display:block;font-size:11px;color:var(--accent);margin-top:3px;}
+  .jamo-list button.sel{border-color:var(--accent);background:var(--accent-soft);}
 
   /* ---- 練習 ---- */
   .quiz{display:flex;flex-direction:column;min-height:100%;}
@@ -289,8 +292,8 @@ function learnedUpTo(stepId){
   HANGUL.steps.filter(s=>s.id<=stepId).forEach(s=>{ v.push(...s.vowels); c.push(...s.consonants); });
   return {vowels:v, consonants:c};
 }
+/* 練習の出題範囲：習得済みが少ないうちは基礎中心、進むほど広がる */
 function unlockedStepId(){
-  // STEP1は常に解放。前STEPの習得率60%以上で次を解放
   let last=1;
   for(const st of HANGUL.steps){
     const ch=stepChars(st);
@@ -316,18 +319,21 @@ document.getElementById('nav').addEventListener('click',e=>{
 });
 
 /* ============ 学ぶ ============ */
+function rrOfJamo(c){
+  const isV=!!VOWS[c];
+  const rr=isV?VOWS[c].rr:CONS[c].rr;
+  return rr||'—';
+}
 function renderSteps(){
-  const unlocked=unlockedStepId();
   document.getElementById('stepList').innerHTML=HANGUL.steps.map(st=>{
     const ch=stepChars(st);
     const done=ch.filter(c=>prog(c).master).length;
     const pct=ch.length?Math.round(done/ch.length*100):0;
-    const locked=st.id>unlocked;
     const C=2*Math.PI*18;
-    return `<div class="step" data-step="${st.id}" style="${locked?'opacity:.45':''}">
+    return `<div class="step" data-step="${st.id}">
       <div class="row">
         <div style="flex:1">
-          <div class="no">STEP ${st.id}${locked?' ・ ロック中':''}</div>
+          <div class="no">STEP ${st.id}　習得 ${done}/${ch.length}</div>
           <div class="t">${st.title}</div>
           <div class="d">${st.desc}</div>
         </div>
@@ -338,7 +344,8 @@ function renderSteps(){
           <div class="pct">${pct}%</div>
         </div>
       </div>
-      <div class="chars">${ch.map(c=>`<span class="kr">${c}</span>`).join('')}</div>
+      <div class="chars">${ch.map(c=>
+        `<span><b class="kr">${c}</b><i>${rrOfJamo(c)}</i></span>`).join('')}</div>
     </div>`;
   }).join('');
   document.querySelectorAll('.step').forEach(el=>el.onclick=()=>openStep(+el.dataset.step));
@@ -355,15 +362,21 @@ function openStep(id){
     </div>
     <p class="note" style="margin:0 0 18px">${st.desc}</p>
     <div class="jamo-list">${ch.map(c=>{
-      const isV=!!VOWS[c];
-      const rr=isV?VOWS[c].rr:CONS[c].rr;
-      return `<button data-ch="${c}"><span class="kr">${c}</span><span class="r">${rr||'—'}</span></button>`;
+      const demo=VOWS[c]?compose('ㅇ',c):compose(c,'ㅏ');
+      return `<button data-ch="${c}" data-demo="${demo}"><span class="kr">${c}</span><span class="r">${rrOfJamo(c)}</span></button>`;
     }).join('')}</div>
-    <button class="btn solid" id="stepQuiz" style="margin-top:22px">このSTEPを練習する</button>`;
+    <p class="note" style="margin-top:14px">タップすると音が鳴ります。もう一度タップで詳しい説明へ。</p>
+    <button class="btn solid" id="stepQuiz" style="margin-top:16px">このSTEPを練習する</button>`;
   document.getElementById('sheet').classList.add('open');
   document.getElementById('sheetClose').onclick=closeSheet;
+  let lastTapped=null;
   document.querySelectorAll('#sheetInner .jamo-list button').forEach(b=>
-    b.onclick=()=>openJamo(b.dataset.ch, id));
+    b.onclick=()=>{
+      playSyllable(b.dataset.demo);          // まず必ず音を鳴らす
+      if(lastTapped===b.dataset.ch){ openJamo(b.dataset.ch, id); return; }
+      lastTapped=b.dataset.ch;
+      document.querySelectorAll('#sheetInner .jamo-list button').forEach(x=>x.classList.toggle('sel',x===b));
+    });
   document.getElementById('stepQuiz').onclick=()=>{ closeSheet(); startQuiz(id); gotoTab('quiz'); };
 }
 
