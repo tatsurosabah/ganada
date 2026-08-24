@@ -75,6 +75,12 @@
   .jamo-list button.sel{border-color:var(--accent);background:var(--accent-soft);}
 
   /* ---- 練習 ---- */
+  .modes{display:flex;gap:7px;margin:6px 0 4px;overflow-x:auto;padding-bottom:4px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .modes::-webkit-scrollbar{display:none;}
+  .modes button{flex:none;border:1px solid var(--hair);background:var(--surface);color:var(--muted);
+    border-radius:999px;padding:7px 15px;font-size:13px;cursor:pointer;font-family:inherit;}
+  .modes button.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
   .quiz{display:flex;flex-direction:column;min-height:100%;}
   .qhead{display:flex;align-items:center;gap:12px;margin:10px 0 22px;}
   .bar{flex:1;height:5px;background:var(--hair);border-radius:99px;overflow:hidden;}
@@ -124,6 +130,27 @@
   table.ban td button:active{background:var(--accent-soft);}
   table.ban td button .r{display:block;font-size:9px;color:var(--faint);}
 
+  /* ---- 動画 ---- */
+  .addrow{display:flex;gap:9px;align-items:flex-start;margin-bottom:16px;}
+  .addrow input.text{margin:0;}
+  .vcard{background:var(--surface);border:1px solid var(--hair);border-radius:16px;
+    overflow:hidden;margin-bottom:14px;}
+  .vcard .thumb{position:relative;cursor:pointer;line-height:0;background:#000;}
+  .vcard .thumb img{width:100%;display:block;opacity:.96;}
+  .vcard .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+  .vcard .play span{width:52px;height:52px;border-radius:50%;background:rgba(28,26,23,.55);
+    display:flex;align-items:center;justify-content:center;}
+  .vcard .play svg{width:22px;height:22px;fill:#fff;stroke:none;margin-left:3px;}
+  .vcard .info{padding:13px 14px 12px;}
+  .vcard .vt{font-size:14px;line-height:1.5;}
+  .vcard .vc{font-size:11px;color:var(--muted);margin-top:4px;}
+  .vcard .acts{display:flex;gap:8px;margin-top:11px;}
+  .vcard .acts button{flex:none;border:1px solid var(--hair);background:var(--paper);color:var(--muted);
+    border-radius:999px;padding:6px 13px;font-size:12px;cursor:pointer;font-family:inherit;}
+  .vcard .acts button.on{background:var(--ok);border-color:var(--ok);color:#fff;}
+  .vcard.done .thumb img{opacity:.45;}
+  .vcard iframe{width:100%;aspect-ratio:16/9;border:0;display:block;}
+
   /* ---- 記録 ---- */
   .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-bottom:26px;}
   .stat{background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:20px 18px;}
@@ -157,6 +184,12 @@
 
   <!-- ===== 練習 ===== -->
   <section class="screen" id="s-quiz">
+    <div class="modes" id="qModes">
+      <button data-m="mix" class="active">ミックス</button>
+      <button data-m="read">読み方</button>
+      <button data-m="listen">聞き分け</button>
+      <button data-m="build">組み立て</button>
+    </div>
     <div id="quizBody"></div>
   </section>
 
@@ -170,6 +203,15 @@
   <!-- ===== 動画 ===== -->
   <section class="screen" id="s-video">
     <h1 class="title">動画</h1>
+    <div class="addrow">
+      <input class="text" id="vidUrl" placeholder="YouTubeのリンクを貼る" autocapitalize="off" spellcheck="false">
+      <button class="btn solid" id="vidAdd" style="width:auto;padding:14px 20px;margin:0">追加</button>
+    </div>
+    <div class="filters" id="vidFilters">
+      <button data-f="all" class="active">すべて</button>
+      <button data-f="todo">未視聴</button>
+      <button data-f="done">視聴済み</button>
+    </div>
     <div id="videoBody"></div>
   </section>
 
@@ -181,6 +223,12 @@
       <div class="stat"><div class="n" id="stToday">0</div><div class="l">今日の問題数</div></div>
       <div class="stat"><div class="n" id="stAcc">—</div><div class="l">今日の正答率</div></div>
       <div class="stat"><div class="n" id="stMaster">0</div><div class="l">習得した文字</div></div>
+      <div class="stat"><div class="n" id="stVidToday">0</div><div class="l">今日見た動画</div></div>
+      <div class="stat"><div class="n" id="stVidDone">0</div><div class="l">視聴済み（累計）</div></div>
+    </div>
+    <div class="setting">
+      <span class="lab">効果音</span>
+      <input type="checkbox" id="sfxToggle" checked style="width:22px;height:22px;accent-color:#7A4A52;">
     </div>
     <div class="setting">
       <span class="lab">毎日のリマインド</span>
@@ -223,7 +271,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="data.js"></script>
-<script src="videos.js"></script>
 <script>
 /* ============ 保存データ ============ */
 const DB_V = 1;
@@ -244,6 +291,38 @@ function toast(m){
   const t=document.getElementById('toast');
   t.textContent=m; t.classList.add('show');
   clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1600);
+}
+
+/* ============ 効果音（合成・ファイル不要） ============ */
+let AC=null;
+function actx(){
+  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch{ return null; } }
+  if(AC.state==='suspended') AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type='sine', vol=.16){
+  const ac=actx(); if(!ac) return;
+  const o=ac.createOscillator(), g=ac.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq, ac.currentTime+start);
+  g.gain.setValueAtTime(0, ac.currentTime+start);
+  g.gain.linearRampToValueAtTime(vol, ac.currentTime+start+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+start+dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(ac.currentTime+start); o.stop(ac.currentTime+start+dur+0.02);
+}
+function sfxCorrect(){
+  if(DB.sfx===false) return;
+  tone(784, 0, .13);      // G5
+  tone(1046.5, .10, .22); // C6
+}
+function sfxWrong(){
+  if(DB.sfx===false) return;
+  tone(196, 0, .20, 'sawtooth', .10);
+  tone(155, .12, .26, 'sawtooth', .09);
+}
+function sfxDone(){
+  if(DB.sfx===false) return;
+  [523,659,784,1046].forEach((f,i)=>tone(f, i*.10, .30));
 }
 
 /* ============ 音声 ============ */
@@ -427,8 +506,8 @@ function shuffle(a){ return a.slice().sort(()=>Math.random()-0.5); }
 function rand(a){ return a[Math.floor(Math.random()*a.length)]; }
 
 function buildQuestion(pool){
-  const types=['read','listen','build'];
-  const type=rand(types);
+  const mode=DB.qmode||'mix';
+  const type = mode==='mix' ? rand(['read','listen','build']) : mode;
   const i=rand(pool.consonants), m=rand(pool.vowels);
   const s=compose(i,m);
   if(!s) return buildQuestion(pool);
@@ -532,6 +611,7 @@ function markResult(q, ok){
   save();
 }
 function showFeedback(ok,q){
+  ok ? sfxCorrect() : sfxWrong();
   const fb=document.getElementById('fb');
   fb.className='feedback show '+(ok?'ok':'ng');
   fb.innerHTML = ok
@@ -561,6 +641,7 @@ function judgeBuild(made,q){
 }
 
 function renderQuizDone(){
+  sfxDone();
   const s=stat();
   const acc=s.q?Math.round(s.ok/s.q*100):0;
   document.getElementById('quizBody').innerHTML=`
@@ -591,23 +672,94 @@ function renderChart(){
   t.querySelectorAll('button').forEach(b=>b.onclick=()=>playSyllable(b.dataset.s));
 }
 
-/* ============ 動画 ============ */
+/* ============ 動画（リンクで追加） ============ */
+let vidFilter='all';
+function videoId(url){
+  if(!url) return '';
+  url=url.trim();
+  if(/^[\w-]{11}$/.test(url)) return url;               // ID直接
+  const m = url.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/);
+  return m ? m[1] : '';
+}
+function esc(s){ return String(s||'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c])); }
+
+document.getElementById('vidAdd').onclick=async()=>{
+  const input=document.getElementById('vidUrl');
+  const id=videoId(input.value);
+  if(!id){ toast('YouTubeのリンクを認識できません'); return; }
+  DB.videos ||= [];
+  if(DB.videos.some(v=>v.id===id)){ toast('すでに追加されています'); input.value=''; return; }
+  const item={id, title:'（タイトル取得中）', channel:'', watched:false, added:Date.now()};
+  DB.videos.unshift(item); save(); input.value=''; renderVideos();
+  try{
+    const r=await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v='+id)}&format=json`);
+    if(r.ok){
+      const d=await r.json();
+      item.title=d.title||id; item.channel=d.author_name||'';
+    }else{ item.title=id; }
+  }catch{ item.title=id; }
+  save(); renderVideos(); toast('追加しました');
+};
+document.getElementById('vidUrl').addEventListener('keydown',e=>{
+  if(e.key==='Enter') document.getElementById('vidAdd').click();
+});
+document.querySelectorAll('#vidFilters button').forEach(b=>b.onclick=()=>{
+  vidFilter=b.dataset.f;
+  document.querySelectorAll('#vidFilters button').forEach(x=>x.classList.toggle('active',x===b));
+  renderVideos();
+});
+
 function renderVideos(){
   const box=document.getElementById('videoBody');
-  const has = (typeof VIDEOS!=='undefined') && VIDEOS && VIDEOS.length;
-  if(!has){
-    box.innerHTML=`<div class="empty">まだ動画が登録されていません。<br>
-      YouTubeのプレイリストを連携すると、ここに一覧が出ます。</div>`;
+  const all=DB.videos||[];
+  if(!all.length){
+    box.innerHTML=`<div class="empty">まだ動画がありません。<br>
+      YouTubeのリンクを上に貼って「追加」してください。</div>`;
     return;
   }
-  box.innerHTML=VIDEOS.map(g=>`
-    <div style="margin-bottom:28px">
-      <div style="font-size:15px;font-weight:500;margin-bottom:12px">${g.title}</div>
-      ${g.items.map(v=>`<div style="margin-bottom:14px">
-        <div style="font-size:14px;line-height:1.5">${v.title}</div>
-        <div style="font-size:11px;color:var(--muted);margin-top:3px">${v.channel||''}</div>
-      </div>`).join('')}
+  const list=all.filter(v=>vidFilter==='all'||(vidFilter==='done'?v.watched:!v.watched));
+  if(!list.length){ box.innerHTML=`<div class="empty">該当する動画がありません。</div>`; return; }
+  box.innerHTML=list.map(v=>`
+    <div class="vcard ${v.watched?'done':''}" data-id="${v.id}">
+      <div class="thumb" data-play="${v.id}">
+        <img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy">
+        <div class="play"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>
+      </div>
+      <div class="info">
+        <div class="vt">${esc(v.title)}</div>
+        <div class="vc">${esc(v.channel)}</div>
+        <div class="acts">
+          <button data-watch="${v.id}" class="${v.watched?'on':''}">${v.watched?'✓ 視聴済み':'見た'}</button>
+          <button data-open="${v.id}">YouTubeで開く</button>
+          <button data-del="${v.id}">削除</button>
+        </div>
+      </div>
     </div>`).join('');
+
+  box.querySelectorAll('[data-play]').forEach(el=>el.onclick=()=>{
+    const id=el.dataset.play;
+    el.parentElement.innerHTML=
+      `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1&rel=0&hl=ko"
+        allow="accelerometer;autoplay;encrypted-media;gyroscope;picture-in-picture"
+        allowfullscreen></iframe>` + el.parentElement.querySelector('.info').outerHTML;
+    bindVideoActions(box);
+    const s=stat(); s.vids=(s.vids||0)+1; save();
+  });
+  bindVideoActions(box);
+}
+function bindVideoActions(box){
+  box.querySelectorAll('[data-watch]').forEach(b=>b.onclick=()=>{
+    const v=DB.videos.find(x=>x.id===b.dataset.watch);
+    v.watched=!v.watched; if(v.watched) sfxCorrect();
+    save(); renderVideos();
+  });
+  box.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{
+    window.open('https://www.youtube.com/watch?v='+b.dataset.open,'_blank');
+  });
+  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    if(!confirm('この動画を削除しますか？')) return;
+    DB.videos=DB.videos.filter(x=>x.id!==b.dataset.del); save(); renderVideos();
+  });
 }
 
 /* ============ 記録 ============ */
@@ -624,8 +776,15 @@ function renderStats(){
     else break;
   }
   document.getElementById('stStreak').textContent=streak;
+  document.getElementById('stVidToday').textContent=s.vids||0;
+  document.getElementById('stVidDone').textContent=(DB.videos||[]).filter(v=>v.watched).length;
   document.getElementById('remindTime').value=DB.remind;
+  document.getElementById('sfxToggle').checked=DB.sfx!==false;
 }
+document.getElementById('sfxToggle').onchange=e=>{
+  DB.sfx=e.target.checked; save();
+  if(DB.sfx){ actx(); sfxCorrect(); }
+};
 document.getElementById('remindTime').onchange=e=>{ DB.remind=e.target.value; save(); toast('保存しました'); };
 
 document.getElementById('btnMakeIcs').onclick=()=>{
@@ -678,7 +837,20 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   }).catch(()=>{});
 }
 
+/* 練習タイプの切替 */
+document.querySelectorAll('#qModes button').forEach(b=>b.onclick=()=>{
+  DB.qmode=b.dataset.m; save();
+  document.querySelectorAll('#qModes button').forEach(x=>x.classList.toggle('active',x===b));
+  actx();          // iOSの音声解禁（ユーザー操作のうちに）
+  startQuiz();
+});
+function syncModeButtons(){
+  const m=DB.qmode||'mix';
+  document.querySelectorAll('#qModes button').forEach(x=>x.classList.toggle('active',x.dataset.m===m));
+}
+
 /* boot */
+syncModeButtons();
 renderSteps();
 </script>
 </body>
