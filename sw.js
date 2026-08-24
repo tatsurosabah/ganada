@@ -1,5 +1,5 @@
-const CACHE = 'gnd-v3';
-const ASSETS = ['./','./index.html','./data.js','./manifest.json','./icon-180.png','./icon-512.png'];
+const CACHE = 'gnd-v4';
+const ASSETS = ['./','./index.html','./data.js','./strokes.js','./manifest.json','./icon-180.png','./icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

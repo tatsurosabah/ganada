@@ -78,7 +78,25 @@ STEPS = [
    "vowels":[],"consonants":["ㄲ","ㄸ","ㅃ","ㅆ","ㅉ"]},
   {"id":6,"title":"合成母音","desc":"組み合わせてできる母音",
    "vowels":["ㅐ","ㅔ","ㅒ","ㅖ","ㅘ","ㅙ","ㅚ","ㅝ","ㅞ","ㅟ","ㅢ"],"consonants":[]},
+  {"id":7,"title":"パッチム","desc":"文字の下につく子音。日本語はすべて「ン」になるので最難関",
+   "vowels":[],"consonants":[],"batchim":True},
 ]
+
+# ---- パッチム（代表音7つ） ----
+# (文字, 代表音rr, 日本語の感覚, 同じ音になる他の文字)
+BATCHIM = [
+  ("ㄱ","k","「ガッコウ」の詰まる音。息を止める","ㄲ ㅋ ㄳ ㄺ"),
+  ("ㄴ","n","「アンナイ」のン。舌先が上の歯ぐきにつく","ㄵ ㄶ"),
+  ("ㄷ","t","「アッ」と止める音。舌先で止める","ㅅ ㅆ ㅈ ㅊ ㅌ ㅎ"),
+  ("ㄹ","l","英語のL。舌先を巻き上げる","ㄼ ㄽ ㄾ ㅀ"),
+  ("ㅁ","m","「サンマ」のン。唇を閉じる","ㄻ"),
+  ("ㅂ","p","「アップ」の詰まる音。唇を閉じて止める","ㅍ ㅄ ㄿ"),
+  ("ㅇ","ng","「アンガイ」のン。鼻に抜ける","—"),
+]
+FINAL_INDEX = {"ㄱ":1,"ㄴ":4,"ㄷ":7,"ㄹ":8,"ㅁ":16,"ㅂ":17,"ㅇ":21}
+# 聞き分け練習に使う組み合わせ
+B_INIT = ["ㄱ","ㄴ","ㄷ","ㅁ","ㅂ","ㅅ","ㅇ","ㅈ"]
+B_MED  = ["ㅏ","ㅓ","ㅗ","ㅜ","ㅣ"]
 
 def build():
     consonants=[]
@@ -99,8 +117,22 @@ def build():
             row.append({"s":s,"rr":(irr+mrr) if irr else mrr,"i":ic,"m":mc})
         table.append({"init":ic,"initRr":irr,"cells":row})
 
+    # パッチム情報
+    batchim=[{"ch":c,"rr":rr,"hint":hint,"same":same} for c,rr,hint,same in BATCHIM]
+
+    # パッチム練習用の音節（最小対立ペアを作れる組み合わせ）
+    ini=[c for c,_ in INITIALS]; med=[m for m,_ in MEDIALS]
+    irr=dict(INITIALS); mrr=dict(MEDIALS)
+    bsyl=[]
+    for i in B_INIT:
+        for m in B_MED:
+            for b,brr,_,_ in BATCHIM:
+                s=chr(0xAC00 + (ini.index(i)*21 + med.index(m))*28 + FINAL_INDEX[b])
+                bsyl.append({"s":s,"rr":(irr[i] or '')+mrr[m]+brr,"i":i,"m":m,"b":b})
+
     data={"consonants":consonants,"vowels":vowels,"steps":STEPS,"table":table,
-          "initials":[c for c,_ in INITIALS],"medials":[m for m,_ in MEDIALS]}
+          "initials":ini,"medials":med,
+          "batchim":batchim,"bsyl":bsyl,"finalIndex":FINAL_INDEX}
     return data
 
 if __name__=="__main__":
@@ -108,7 +140,7 @@ if __name__=="__main__":
     js="// 가나다 カリキュラムデータ（自動生成・編集しない）\nconst HANGUL="+json.dumps(d,ensure_ascii=False,separators=(',',':'))+";\n"
     open("/Users/tatsuro/Documents/Playground/Ganada/data.js","w",encoding="utf-8").write(js)
     print("consonants:",len(d["consonants"]),"vowels:",len(d["vowels"]),
-          "steps:",len(d["steps"]),"table rows:",len(d["table"]),
+          "steps:",len(d["steps"]),"batchim syl:",len(d["bsyl"]),"table rows:",len(d["table"]),
           "syllables:",sum(len(r["cells"]) for r in d["table"]))
     print("sample:", d["table"][0]["cells"][0], d["table"][1]["cells"][0])
     print("bytes:",len(js))

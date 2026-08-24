@@ -118,6 +118,27 @@
     padding:12px 16px;font-size:23px;cursor:pointer;font-family:inherit;color:var(--ink);}
   .tiles button.sel{background:var(--accent);border-color:var(--accent);color:#fff;}
 
+  /* ---- なぞり書き ---- */
+  .trace-wrap{display:flex;flex-direction:column;align-items:center;margin:10px 0 6px;}
+  .trace-box{position:relative;border:1px solid var(--hair);border-radius:18px;background:var(--surface);
+    touch-action:none;overflow:hidden;}
+  .trace-box.shake{animation:shk .3s;}
+  @keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  .trace-info{font-size:12px;color:var(--muted);margin-top:12px;letter-spacing:.06em;}
+  .trace-acts{display:flex;gap:9px;margin-top:12px;}
+  .trace-acts button{border:1px solid var(--hair);background:var(--surface);color:var(--muted);
+    border-radius:999px;padding:7px 15px;font-size:12px;cursor:pointer;font-family:inherit;}
+
+  /* ---- パッチム ---- */
+  .bat-list{display:flex;flex-direction:column;gap:9px;margin-top:4px;}
+  .bat-list button{display:flex;align-items:center;gap:14px;text-align:left;width:100%;
+    background:var(--surface);border:1px solid var(--hair);border-radius:14px;padding:13px 15px;
+    cursor:pointer;font-family:inherit;color:var(--ink);}
+  .bat-list .bch{font-size:28px;min-width:40px;text-align:center;}
+  .bat-list .brr{font-size:15px;color:var(--accent);min-width:34px;}
+  .bat-list .bh{font-size:12px;color:var(--muted);line-height:1.6;flex:1;}
+  .bat-same{display:block;font-size:11px;color:var(--faint);margin-top:5px;}
+
   /* ---- 反切表 ---- */
   .tablewrap{overflow-x:auto;margin:0 -22px;padding:0 22px 8px;-webkit-overflow-scrolling:touch;}
   table.ban{border-collapse:collapse;font-size:13px;}
@@ -189,6 +210,8 @@
       <button data-m="read">読み方</button>
       <button data-m="listen">聞き分け</button>
       <button data-m="build">組み立て</button>
+      <button data-m="write">なぞり書き</button>
+      <button data-m="batchim">パッチム</button>
     </div>
     <div id="quizBody"></div>
   </section>
@@ -270,7 +293,8 @@
 <div class="sheet" id="sheet"><div class="sheet-inner" id="sheetInner"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="data.js"></script>
+<script src="data.js?v=4"></script>
+<script src="strokes.js?v=4"></script>
 <script>
 /* ============ 保存データ ============ */
 const DB_V = 1;
@@ -364,7 +388,10 @@ const CONS=Object.fromEntries(HANGUL.consonants.map(c=>[c.ch,c]));
 const VOWS=Object.fromEntries(HANGUL.vowels.map(v=>[v.ch,v]));
 
 /* 各STEPで学ぶ文字 */
-function stepChars(st){ return [...st.vowels, ...st.consonants]; }
+function stepChars(st){
+  if(st.batchim) return (HANGUL.batchim||[]).map(b=>b.ch);
+  return [...st.vowels, ...st.consonants];
+}
 /* そのSTEPまでに学んだ文字 */
 function learnedUpTo(stepId){
   const v=[], c=[];
@@ -433,6 +460,7 @@ function renderSteps(){
 function openStep(id){
   const st=HANGUL.steps.find(s=>s.id===id);
   const ch=stepChars(st);
+  if(st.batchim){ openBatchimStep(st); return; }
   document.getElementById('sheetInner').innerHTML=`
     <div class="sheet-head">
       <div><div class="no" style="font-size:11px;letter-spacing:.14em;color:var(--faint)">STEP ${st.id}</div>
@@ -457,6 +485,35 @@ function openStep(id){
       document.querySelectorAll('#sheetInner .jamo-list button').forEach(x=>x.classList.toggle('sel',x===b));
     });
   document.getElementById('stepQuiz').onclick=()=>{ closeSheet(); startQuiz(id); gotoTab('quiz'); };
+}
+
+function openBatchimStep(st){
+  const bs=HANGUL.batchim||[];
+  const demo=b=>String.fromCharCode(0xAC00 + (INIT.indexOf('ㄱ')*21 + MED.indexOf('ㅏ'))*28 + HANGUL.finalIndex[b]);
+  document.getElementById('sheetInner').innerHTML=`
+    <div class="sheet-head">
+      <div><div style="font-size:11px;letter-spacing:.14em;color:var(--faint)">STEP ${st.id}</div>
+      <div style="font-size:18px;font-weight:500;margin-top:3px">${st.title}</div></div>
+      <button class="x" id="sheetClose">✕</button>
+    </div>
+    <p class="note" style="margin:0 0 8px">${st.desc}</p>
+    <p class="note" style="margin:0 0 16px">パッチムは27種類ありますが、<b>音は7つだけ</b>です。
+      日本語ではどれも「ン」や小さい「ッ」になってしまうので、口の形で区別します。</p>
+    <div class="bat-list">${bs.map(b=>`
+      <button data-b="${b.ch}" data-demo="${demo(b.ch)}">
+        <span class="bch kr">${demo(b.ch)}</span>
+        <span class="brr">${b.rr}</span>
+        <span class="bh">${b.hint}<span class="bat-same">同じ音になる字：${b.same}</span></span>
+      </button>`).join('')}</div>
+    <p class="note" style="margin-top:14px">タップすると音が鳴ります（例：가＋パッチム）。</p>
+    <button class="btn solid" id="stepQuiz" style="margin-top:16px">パッチムを練習する</button>`;
+  document.getElementById('sheet').classList.add('open');
+  document.getElementById('sheetClose').onclick=closeSheet;
+  document.querySelectorAll('.bat-list button').forEach(b=>
+    b.onclick=()=>playSyllable(b.dataset.demo));
+  document.getElementById('stepQuiz').onclick=()=>{
+    closeSheet(); DB.qmode='batchim'; save(); syncModeButtons(); startQuiz(); gotoTab('quiz');
+  };
 }
 
 function openJamo(ch, stepId){
@@ -505,9 +562,27 @@ function pickPool(stepId){
 function shuffle(a){ return a.slice().sort(()=>Math.random()-0.5); }
 function rand(a){ return a[Math.floor(Math.random()*a.length)]; }
 
+/* パッチム問題：最後の子音だけが違う選択肢を作る */
+function buildBatchim(){
+  const all=HANGUL.bsyl;
+  const t=rand(all);
+  const sameBase=all.filter(x=>x.i===t.i && x.m===t.m && x.b!==t.b);
+  const opts=shuffle([t, ...shuffle(sameBase).slice(0,3)]).map(x=>x.s);
+  return {type:'batchim', target:t.s, i:t.i, m:t.m, b:t.b, rr:t.rr, opts};
+}
+/* なぞり書き問題：字母を1つ選ぶ */
+function buildWrite(pool){
+  const cands=[...pool.vowels, ...pool.consonants].filter(c=>STROKES[c]);
+  const ch=rand(cands.length?cands:['ㅏ']);
+  return {type:'write', ch, target:ch, i:ch, m:ch};
+}
+
 function buildQuestion(pool){
   const mode=DB.qmode||'mix';
-  const type = mode==='mix' ? rand(['read','listen','build']) : mode;
+  if(mode==='batchim') return buildBatchim();
+  if(mode==='write') return buildWrite(pool);
+  const type = mode==='mix' ? rand(['read','listen','build','write']) : mode;
+  if(type==='write') return buildWrite(pool);
   const i=rand(pool.consonants), m=rand(pool.vowels);
   const s=compose(i,m);
   if(!s) return buildQuestion(pool);
@@ -543,6 +618,37 @@ function renderQuestion(){
   const head=`<div class="qhead"><div class="bar"><i style="width:${pct}%"></i></div>
     <div class="qcount">${quiz.idx+1} / ${quiz.list.length}</div></div>`;
 
+  if(q.type==='write'){
+    const isV=!!VOWS[q.ch];
+    body.innerHTML=head+`<div class="qtype">なぞり書き</div>
+      <div class="qprompt">お手本をなぞってください（<b class="kr">${q.ch}</b> ・ ${rrOfJamo(q.ch)}）</div>
+      <div class="trace-wrap">
+        <div class="trace-box" id="tbox"><canvas id="tcan"></canvas></div>
+        <div class="trace-info" id="tinfo"></div>
+        <div class="trace-acts">
+          <button id="tundo">やり直す</button>
+          <button id="tskip">お手本を見る</button>
+        </div>
+      </div>
+      <div class="feedback" id="fb"></div>
+      <button class="next" id="nextBtn">次へ</button>`;
+    initTrace(q);
+    return;
+  }
+  if(q.type==='batchim'){
+    body.innerHTML=head+`<div class="qtype">パッチム</div>
+      <div class="qprompt">聞こえた文字を選んでください（最後の音に注目）</div>
+      <button class="spk-big" id="spk">
+        <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9a3.5 3.5 0 0 1 0 6"/><path d="M19 6a7 7 0 0 1 0 12"/></svg>
+      </button>
+      <div class="opts">${q.opts.map(o=>`<button class="kr" data-o="${o}">${o}</button>`).join('')}</div>
+      <div class="feedback" id="fb"></div>
+      <button class="next" id="nextBtn">次へ</button>`;
+    document.getElementById('spk').onclick=()=>playSyllable(q.target);
+    setTimeout(()=>playSyllable(q.target),350);
+    document.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>judge(b.dataset.o,q,b));
+    return;
+  }
   if(q.type==='read'){
     body.innerHTML=head+`<div class="qtype">読み方</div>
       <div class="qprompt">この文字の読みは？</div>
@@ -600,9 +706,124 @@ function renderQuestion(){
   document.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>judge(b.dataset.o,q,b));
 }
 
+/* ============ なぞり書きエンジン ============ */
+function initTrace(q){
+  const strokes=STROKES[q.ch]||[];
+  const box=document.getElementById('tbox');
+  const can=document.getElementById('tcan');
+  const size=Math.min(window.innerWidth-64, 300);
+  const dpr=window.devicePixelRatio||1;
+  box.style.width=size+'px'; box.style.height=size+'px';
+  can.width=size*dpr; can.height=size*dpr;
+  can.style.width=size+'px'; can.style.height=size+'px';
+  const ctx=can.getContext('2d'); ctx.scale(dpr,dpr);
+  const P=([x,y])=>[x/100*size, y/100*size];
+
+  let cur=0, drawing=false, pts=[], misses=0, finished=false;
+  const info=document.getElementById('tinfo');
+
+  function draw(){
+    ctx.clearRect(0,0,size,size);
+    // 補助線
+    ctx.strokeStyle='rgba(28,26,23,.06)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(size/2,0); ctx.lineTo(size/2,size);
+    ctx.moveTo(0,size/2); ctx.lineTo(size,size/2); ctx.stroke();
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    strokes.forEach((st,i)=>{
+      ctx.beginPath();
+      st.forEach((p,j)=>{ const [x,y]=P(p); j?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+      if(i<cur){ ctx.strokeStyle='#7A4A52'; ctx.lineWidth=13; }
+      else if(i===cur){ ctx.strokeStyle='rgba(28,26,23,.22)'; ctx.lineWidth=15; }
+      else { ctx.strokeStyle='rgba(28,26,23,.08)'; ctx.lineWidth=13; }
+      ctx.stroke();
+    });
+    // 現在の画：始点と番号
+    if(cur<strokes.length){
+      const [sx,sy]=P(strokes[cur][0]);
+      ctx.fillStyle='#7A4A52'; ctx.beginPath(); ctx.arc(sx,sy,9,0,7); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='600 12px -apple-system,sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(String(cur+1), sx, sy);
+    }
+    // ユーザーの線
+    if(pts.length>1){
+      ctx.beginPath(); pts.forEach((p,j)=> j?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+      ctx.strokeStyle='#1C1A17'; ctx.lineWidth=9; ctx.stroke();
+    }
+    info.textContent = finished ? '完成しました' : `${cur+1} 画目 / 全 ${strokes.length} 画`;
+  }
+
+  // ガイド線を細かい点列にする
+  function densify(st){
+    const out=[];
+    for(let i=0;i<st.length-1;i++){
+      const a=P(st[i]), b=P(st[i+1]);
+      const d=Math.hypot(b[0]-a[0], b[1]-a[1]);
+      const n=Math.max(2, Math.ceil(d/4));
+      for(let k=0;k<n;k++) out.push([a[0]+(b[0]-a[0])*k/n, a[1]+(b[1]-a[1])*k/n]);
+    }
+    out.push(P(st[st.length-1]));
+    return out;
+  }
+  const near=(p,arr,tol)=>arr.some(g=>Math.hypot(g[0]-p[0],g[1]-p[1])<=tol);
+
+  function evaluate(){
+    const guide=densify(strokes[cur]);
+    const tol=size*0.15;
+    const covered=guide.filter(g=>near(g,pts,tol)).length/guide.length;   // お手本をなぞれたか
+    const onPath=pts.filter(p=>near(p,guide,tol)).length/Math.max(1,pts.length); // はみ出しすぎないか
+    return covered>=0.72 && onPath>=0.55;
+  }
+
+  function pos(e){
+    const r=can.getBoundingClientRect();
+    const t=e.touches?e.touches[0]:e;
+    return [t.clientX-r.left, t.clientY-r.top];
+  }
+  const start=e=>{ if(finished) return; e.preventDefault(); drawing=true; pts=[pos(e)]; draw(); };
+  const move=e=>{ if(!drawing) return; e.preventDefault(); pts.push(pos(e)); draw(); };
+  const end=e=>{
+    if(!drawing) return; drawing=false;
+    if(pts.length<3){ pts=[]; draw(); return; }
+    if(evaluate()){
+      cur++; pts=[];
+      if(cur>=strokes.length){
+        finished=true; draw();
+        markResult(q, misses<=1);
+        showFeedback(misses<=1, q);
+      } else { sfxCorrect(); draw(); }
+    } else {
+      misses++; pts=[];
+      box.classList.add('shake'); setTimeout(()=>box.classList.remove('shake'),320);
+      sfxWrong(); draw();
+      if(misses>=4){ markResult(q,false); showFeedback(false,q); finished=true; }
+    }
+  };
+  can.addEventListener('touchstart',start,{passive:false});
+  can.addEventListener('touchmove',move,{passive:false});
+  can.addEventListener('touchend',end);
+  can.addEventListener('mousedown',start);
+  can.addEventListener('mousemove',move);
+  window.addEventListener('mouseup',end);
+
+  document.getElementById('tundo').onclick=()=>{ pts=[]; draw(); };
+  document.getElementById('tskip').onclick=()=>{
+    // お手本を一画ずつ再生
+    let i=0; const timer=setInterval(()=>{
+      cur=Math.min(i,strokes.length-1); draw(); i++;
+      if(i>strokes.length){ clearInterval(timer); cur=0; draw(); }
+    },420);
+  };
+  draw();
+  playSyllable(VOWS[q.ch]?compose('ㅇ',q.ch):compose(q.ch,'ㅏ'));
+}
+
 function markResult(q, ok){
   const s=stat(); s.q++; if(ok) s.ok++;
-  [q.i,q.m].forEach(ch=>{
+  const targets = q.type==='write' ? [q.ch]
+                : q.type==='batchim' ? [q.b]
+                : [...new Set([q.i,q.m])];
+  targets.forEach(ch=>{
     const p=prog(ch); p.seen++;
     if(ok){ p.ok++; if(p.ok>=4 && p.ok/(p.ok+p.ng)>=0.75) p.master=true; }
     else { p.ng++; p.master=false; }
@@ -614,14 +835,25 @@ function showFeedback(ok,q){
   ok ? sfxCorrect() : sfxWrong();
   const fb=document.getElementById('fb');
   fb.className='feedback show '+(ok?'ok':'ng');
-  fb.innerHTML = ok
-    ? `<b>正解</b> ・ <span class="kr" style="font-size:20px">${q.target}</span> = <b>${rrOf(q.target)}</b>`
-    : `正解は <span class="kr" style="font-size:20px">${q.target}</span> = <b>${rrOf(q.target)}</b><br>
-       <span style="color:var(--muted)">${CONS[q.i]?CONS[q.i].rr||'（無音）':''} ＋ ${VOWS[q.m]?VOWS[q.m].rr:''}</span>`;
+  if(q.type==='write'){
+    fb.innerHTML = ok
+      ? `<b>きれいに書けました</b> ・ <span class="kr" style="font-size:20px">${q.ch}</span> = <b>${rrOfJamo(q.ch)}</b>`
+      : `もう一度おさらいしましょう ・ <span class="kr" style="font-size:20px">${q.ch}</span> = <b>${rrOfJamo(q.ch)}</b>`;
+  }else if(q.type==='batchim'){
+    const b=(HANGUL.batchim||[]).find(x=>x.ch===q.b)||{};
+    fb.innerHTML = (ok?`<b>正解</b>`:`正解は`)+
+      ` <span class="kr" style="font-size:20px">${q.target}</span> = <b>${q.rr}</b><br>
+      <span style="color:var(--muted)">パッチム <span class="kr">${q.b}</span>（${b.rr||''}）：${b.hint||''}</span>`;
+  }else{
+    fb.innerHTML = ok
+      ? `<b>正解</b> ・ <span class="kr" style="font-size:20px">${q.target}</span> = <b>${rrOf(q.target)}</b>`
+      : `正解は <span class="kr" style="font-size:20px">${q.target}</span> = <b>${rrOf(q.target)}</b><br>
+         <span style="color:var(--muted)">${CONS[q.i]?CONS[q.i].rr||'（無音）':''} ＋ ${VOWS[q.m]?VOWS[q.m].rr:''}</span>`;
+  }
   const nb=document.getElementById('nextBtn');
   nb.classList.add('show');
   nb.onclick=()=>{ quiz.idx++; renderQuestion(); };
-  playSyllable(q.target);
+  playSyllable(q.type==='write' ? (VOWS[q.ch]?compose('ㅇ',q.ch):compose(q.ch,'ㅏ')) : q.target);
 }
 function judge(chosen,q,btn){
   const ok = chosen===q.target;
